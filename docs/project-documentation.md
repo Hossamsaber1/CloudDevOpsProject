@@ -46,7 +46,7 @@ The project includes:
 
 # Architecture Diagram
 
-![Project Architecture](screenshot/project-architecture.png)
+![Project Architecture](../docs/architecture.png)
 
 ```text
 Developer
@@ -248,25 +248,25 @@ Responsible for creating:
 
 ## Amazon S3 Backend
 
-![Amazon S3 Backend](screenshot/aws/aws-s3-backend.png)
+![Amazon S3 Backend](../screenshot/aws/aws-s3-backend.png)
 
 ---
 
 ## DynamoDB State Locking
 
-![DynamoDB](screenshot/aws/aws-dynamodb-locks.png)
+![DynamoDB](../screenshot/aws/aws-dynamodb-locks.png)
 
 ---
 
 ## Amazon EKS Cluster
 
-![Amazon EKS Cluster](screenshot/aws/aws-eks-cluster.png)
+![Amazon EKS Cluster](../screenshot/aws/aws-eks-cluster.png)
 
 ---
 
 ## EKS Node Group
 
-![EKS Node Group Active](screenshot/aws/aws-eks-nodegroup-active.png)
+![EKS Node Group Active](../screenshot/aws/aws-eks-nodegroup-active.png)
 
 Terraform remote state backend configured using:
 
@@ -294,15 +294,15 @@ terraform plan
 
 ## Terraform Plan
 
-![Terraform Plan](screenshot/terraform/terraform-plan.png)
+![Terraform Plan](../screenshot/terraform/terraform-plan.png)
 
 ---
 
 ## Terraform Apply
 
-![Terraform Apply](screenshot/terraform/terraform-apply-01.png)
+![Terraform Apply](../screenshot/terraform/terraform-apply-01.png)
 
-![Terraform Apply 02](screenshot/terraform/terraform-apply-02.png)
+![Terraform Apply 02](../screenshot/terraform/terraform-apply-02.png)
 
 ```bash
 terraform apply
@@ -343,19 +343,19 @@ AWS EC2 Dynamic Inventory used for automatic host discovery.
 
 ## Jenkins Installation
 
-![Jenkins Installation](screenshot/jenkins/jenkins-installation.png)
+![Jenkins Installation](../screenshot/jenkins/jenkins-installation.png)
 
 ---
 
 ## Jenkins Admin User
 
-![Jenkins Admin User](screenshot/jenkins/jenkins-admin-user.png)
+![Jenkins Admin User](../screenshot/jenkins/jenkins-admin-user.png)
 
 ---
 
 ## Jenkins URL Configuration
 
-![Jenkins URL](screenshot/jenkins/jenkins-url-config.png)
+![Jenkins URL](../screenshot/jenkins/jenkins-url-config.png)
 
 ```bash
 ANSIBLE_CONFIG=$PWD/ansible.cfg ansible-playbook playbooks/jenkins.yml
@@ -423,25 +423,25 @@ kubectl apply -f k8s/base/
 
 ## kubectl get nodes
 
-![kubectl get nodes](screenshot/kubernetes/kubectl-get-nodes.png)
+![kubectl get nodes](../screenshot/kubernetes/kubectl-get-nodes.png)
 
 ---
 
 ## kubectl get all
 
-![kubectl get all](screenshot/kubernetes/kubectl-get-all.png)
+![kubectl get all](../screenshot/kubernetes/kubectl-get-all.png)
 
 ---
 
 ## kubectl get pods
 
-![kubectl get pods](screenshot/kubernetes/kubectl-get-pods.png)
+![kubectl get pods](../screenshot/kubernetes/kubectl-get-pods.png)
 
 ---
 
 ## kubectl get ingress
 
-![kubectl get ingress](screenshot/kubernetes/kubectl-get-ingress.png)
+![kubectl get ingress](../screenshot/kubernetes/kubectl-get-ingress.png)
 
 ## Verify Pods
 
@@ -477,13 +477,13 @@ Implement CI pipeline using Jenkins.
 
 ## Successful Pipeline
 
-![Pipeline Success](screenshot/jenkins/jenkins-pipeline-success.png)
+![Pipeline Success](../screenshot/jenkins/jenkins-pipeline-success.png)
 
 ---
 
 ## Pipeline Failure Example
 
-![Pipeline Failure](screenshot/jenkins/jenkins-pipeline-failed.png)
+![Pipeline Failure](../screenshot/jenkins/jenkins-pipeline-failed.png)
 ## 1. Build Image
 
 Build Docker image.
@@ -616,13 +616,13 @@ AWS Application Load Balancer (ALB)
 
 ## ArgoCD Login
 
-![ArgoCD Login](screenshot/argocd/argocd-login.png)
+![ArgoCD Login](../screenshot/argocd/argocd-login.png)
 
 ---
 
 ## ArgoCD Dashboard
 
-![ArgoCD Dashboard](screenshot/argocd/argocd-dashboard.png)
+![ArgoCD Dashboard](../screenshot/argocd/argocd-dashboard.png)
 
 ```bash
 kubectl get applications -n argocd
@@ -669,21 +669,21 @@ Developer
 
 ## Application Homepage
 
-![Application Homepage](screenshot/application/application-homepage.png)
+![Application Homepage](../screenshot/application/application-homepage.png)
 
 ---
 
 ## Live Application
 
-![Live Application](screenshot/application/application-live-01.png)
+![Live Application](../screenshot/application/application-live-01.png)
 
-![Live Application 02](screenshot/application/application-live-02.png)
+![Live Application 02](../screenshot/application/application-live-02.png)
 
 ---
 
 ## Curl Validation
 
-![Curl Validation](screenshot/application/curl-validation.png)
+![Curl Validation](../screenshot/application/curl-validation.png)
 
 Successfully implemented:
 

@@ -1,0 +1,68 @@
+digraph CloudDevOpsProject {
+  graph [rankdir=TB, splines=spline, nodesep=0.35, ranksep=0.38, fontname="Helvetica", fontsize=22,
+         bgcolor="white", pad=0.2, newrank=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=19, color="#8c959f", penwidth=1.3, margin="0.14,0.08"];
+  edge  [fontname="Helvetica", fontsize=15, color="#57606a", arrowsize=0.75];
+
+  subgraph cluster_git {
+    label=<<b>GitHub  ·  Hossamsaber1/CloudDevOpsProject</b>>; labeljust=l; fontsize=21;
+    style="rounded,filled"; color="#24292f"; fillcolor="#f6f8fa"; penwidth=1.6; margin=12;
+    developer [label=<<b>Developer</b><br/><font point-size="15">code · manifests</font>>, fillcolor="#eaeef2"];
+    main      [label=<<b>main</b><br/><font point-size="15">app/ · Terraform/ · k8s/base/</font>>, fillcolor="#ffffff"];
+    devb      [label=<<b>dev</b><br/><font point-size="15">deployment.yaml<br/>image tag bumped by CI</font>>, fillcolor="#ffffff"];
+    {rank=same; developer -> main -> devb [style=invis];}
+    developer -> main [label=" 1. push", constraint=false];
+  }
+
+  subgraph cluster_aws {
+    label=<<b>AWS  ·  eu-north-1  ·  VPC 10.0.0.0/16</b><br/><font point-size="15">2 public subnets 10.0.1.0/24 · 10.0.2.0/24   +   2 private subnets 10.0.3.0/24 · 10.0.4.0/24, spread over 2 AZs<br/>internet gateway · NAT gateway · route tables · NACLs · security groups</font>>; labeljust=l; labelloc=b; fontsize=21;
+    style="rounded,filled"; color="#ff9900"; fillcolor="#fffdf7"; penwidth=1.8; margin=14;
+
+    jenkins [label=<<b>Jenkins on EC2</b><br/><font point-size="15">public subnet · t3.medium · Ubuntu 24.04<br/>created by Terraform, configured by Ansible</font>>, fillcolor="#ffe8cc"];
+    ecr     [label=<<b>Amazon ECR</b><br/><font point-size="15">clouddevopsproject-repo · scan on push</font>>, fillcolor="#ffe8cc"];
+
+    subgraph cluster_eks {
+      label=<<b>Amazon EKS  ·  Kubernetes 1.33  ·  nodes in the private subnets</b><br/><font point-size="15">managed node group: 2 × t3.medium (AL2023), one node per AZ</font>>;
+      labeljust=l; fontsize=19; style="rounded,filled"; color="#326ce5"; fillcolor="#f3f7ff"; margin=10;
+
+      argocd [label=<<b>ArgoCD</b><br/><font point-size="15">Application → k8s/base @ dev<br/>automated sync · prune · selfHeal</font>>, fillcolor="#e7f0ff", color="#326ce5"];
+
+      subgraph cluster_ns {
+        label=<<b>namespace: ivolve</b>>; labeljust=l; fontsize=17;
+        style="rounded,dashed"; color="#326ce5"; margin=8;
+        deploy [label=<<b>Deployment ivolve-app</b><br/><font point-size="15">2 replicas · Flask + gunicorn :5000<br/>readiness + liveness probes<br/>pod anti-affinity</font>>, fillcolor="#ffffff", color="#326ce5"];
+        svc    [label=<<b>Service</b><br/><font point-size="15">ClusterIP :80</font>>, fillcolor="#ffffff", color="#326ce5"];
+        ing    [label=<<b>Ingress</b><br/><font point-size="15">class: alb</font>>, fillcolor="#ffffff", color="#326ce5"];
+        {rank=same; deploy; svc; ing;}
+        deploy -> svc -> ing [color="#326ce5"];
+      }
+
+      albctl [label=<<b>AWS Load Balancer Controller</b><br/><font point-size="15">reconciles the Ingress<br/>IAM policy in repo</font>>, fillcolor="#e7f0ff", color="#326ce5"];
+    }
+
+    alb [label=<<b>Application Load Balancer</b><br/><font point-size="15">internet-facing · target-type: ip · public subnets</font>>, fillcolor="#ffe8cc"];
+
+  }
+
+  subgraph cluster_tf {
+    label=<<b>Terraform</b><br/><font point-size="15">run locally, not in CI</font>>; labeljust=l; fontsize=19;
+    style="rounded,filled"; color="#844fba"; fillcolor="#fbf7ff"; margin=10;
+    tf [label=<<b>modules</b><br/><font point-size="15">network · server<br/>eks · ecr</font>>, fillcolor="#ffffff", color="#844fba"];
+    s3 [label=<<b>S3</b><br/><font point-size="15">remote state</font>>, fillcolor="#ffffff", color="#844fba"];
+    ddb [label=<<b>DynamoDB</b><br/><font point-size="15">state locking</font>>, fillcolor="#ffffff", color="#844fba"];
+    tf -> s3 [style=dashed]; tf -> ddb [style=dashed];
+  }
+
+  users [label=<<b>Users</b><br/><font point-size="15">browser over HTTP :80</font>>, style="rounded,filled", fillcolor="#eaeef2"];
+
+  main    -> jenkins [label=" 2. checkout"];
+  jenkins -> ecr     [label=" 3. build, scan,\n push", color="#0b7285", penwidth=1.6];
+  jenkins -> devb    [label=" 4. commit tag", color="#0b7285", penwidth=1.6];
+  devb    -> argocd  [label=" 5. watch repo", style=dashed, color="#8250df", penwidth=1.6];
+  argocd  -> deploy  [label=" 6. sync", color="#8250df", penwidth=1.6];
+  ing     -> albctl  [label=" Ingress", style=dashed, color="#8250df"];
+  albctl  -> alb     [label=" provisions", color="#8250df"];
+  alb     -> users   [label=" 7. public URL", color="#0b7285", penwidth=1.6];
+  ecr     -> deploy  [label=" image pull", style=dashed, color="#8c959f"];
+  tf      -> jenkins [label=" provisions", style=dotted, color="#844fba", constraint=false];
+}

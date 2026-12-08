@@ -1,548 +1,196 @@
-# 🚀 CloudDevOpsProject
+# CloudDevOpsProject
 
-## Enterprise-Style End-to-End DevOps & GitOps Platform on AWS
+**An end-to-end AWS delivery platform: Terraform builds the infrastructure, a Jenkins pipeline builds and pushes the container image and commits the new image tag, and ArgoCD deploys that commit to Amazon EKS.**
 
-CloudDevOpsProject is a production-oriented DevOps implementation designed to demonstrate modern cloud-native deployment practices using AWS, Kubernetes, GitOps, Infrastructure as Code (IaC), and CI/CD automation.
+The point of the project is the whole path working, not each tool on its own: one commit goes from GitHub to a running pod behind an Application Load Balancer with no manual `kubectl apply` in the loop. Everything described below is in this repository, and the run was done end to end on a real AWS account - the screenshots further down are from it.
 
-This project simulates a real-world enterprise deployment workflow starting from infrastructure provisioning all the way to automated application delivery inside Amazon EKS.
+> **Nothing is deployed right now.** The environment was only kept up while the project was built and tested, because an EKS cluster, a NAT gateway and two worker nodes cost money to leave running. There is no live URL; the evidence is the screenshots from the run.
 
----
+![Architecture](docs/architecture.png)
 
-# 📌 Project Highlights
-
-* Automated AWS Infrastructure Provisioning using Terraform
-* Configuration Management using Ansible
-* CI/CD Pipeline Automation using Jenkins
-* Containerization using Docker
-* Kubernetes Orchestration using Amazon EKS
-* GitOps Continuous Deployment using ArgoCD
-* Secure Container Image Scanning using Trivy
-* Public Application Exposure using AWS Application Load Balancer (ALB)
-* Modular Infrastructure Design
-* Production-Style DevOps Workflow
+The diagram is generated from `docs/architecture.dot` (`dot -Tpng docs/architecture.dot -o docs/architecture.png`).
 
 ---
 
-# 🏗️ Solution Architecture
+## What this proves
 
-The following architecture represents the complete DevOps workflow implemented in this project.
+* **Infrastructure as code with real state handling** - four Terraform modules (`network`, `server`, `eks`, `ecr`), remote state in S3, DynamoDB state locking.
+* **Servers configured by code, not by hand** - Ansible finds the Jenkins host through a dynamic AWS inventory filtered on `tag:Role=jenkins` and installs everything it needs.
+* **A pipeline that does more than build** - build, scan, push to ECR, rewrite the image tag in the Kubernetes manifest, commit it back to the `dev` branch.
+* **GitOps with self-healing** - ArgoCD watches `k8s/base` on `dev` and reconciles the cluster automatically (`prune` + `selfHeal`), so the cluster is never edited by hand.
+* **A workload set up like a real one** - 2 replicas with required pod anti-affinity, readiness and liveness probes, resource requests and limits, a ClusterIP Service and an ALB Ingress.
 
-![Project Architecture](./screenshot/project-architecture.png)
+## The path from commit to running pod
 
----
+1. **Terraform** (`Terraform/`) creates the VPC with 2 public and 2 private subnets across 2 availability zones, internet and NAT gateways, route tables, NACLs and security groups; the Jenkins EC2 instance; the ECR repository; and the EKS cluster (Kubernetes 1.33) with one managed node group of two `t3.medium` nodes.
+2. **Ansible** (`ansible/`) installs and starts Jenkins on that instance: Java 21, Docker, Jenkins, AWS CLI v2 and Trivy.
+3. **The Jenkins pipeline** (`Jenkinsfile`) runs seven stages: *Prepare Environment* (assembles the ECR image URI from the build number), *Build Image* (`docker build ./app`), *Scan Image* (Trivy), *Push Image* (ECR login and push), *Delete Image Locally*, *Update Manifests* (rewrites the image tag in `k8s/base/deployment.yaml`), *Push Manifests* (commits and pushes to `dev`).
+4. **ArgoCD** (`argocd/application.yaml`) tracks `k8s/base` on `dev` and syncs the namespace, Deployment, Service and Ingress into the cluster.
+5. **The AWS Load Balancer Controller** turns the Ingress into an internet-facing ALB, and the ALB serves the application on port 80.
 
-# ⚙️ Technologies Used
+## Stack
 
-| Category                 | Technology              |
-| ------------------------ | ----------------------- |
-| Cloud Provider           | AWS                     |
-| Infrastructure as Code   | Terraform               |
-| Configuration Management | Ansible                 |
-| CI/CD                    | Jenkins                 |
-| Containerization         | Docker                  |
-| Container Registry       | Amazon ECR              |
-| Orchestration            | Kubernetes (Amazon EKS) |
-| GitOps                   | ArgoCD                  |
-| Security Scanning        | Trivy                   |
-| Load Balancer            | AWS ALB                 |
-| Version Control          | Git & GitHub            |
-| Package Manager          | Helm                    |
-| Operating System         | Ubuntu Linux            |
+| Layer | What is used |
+| --- | --- |
+| Cloud | AWS, `eu-north-1` |
+| Infrastructure as code | Terraform (modules + S3 remote state + DynamoDB locking) |
+| Server configuration | Ansible (dynamic `aws_ec2` inventory, roles: common, docker, jenkins, trivy) |
+| CI | Jenkins (declarative pipeline, steps in `vars/*.groovy` as a shared library) |
+| Registry | Amazon ECR, scan on push |
+| Image scanning | Trivy |
+| Orchestration | Amazon EKS 1.33, managed node group, 2 x `t3.medium` (AL2023) |
+| GitOps | ArgoCD, automated sync with prune and selfHeal |
+| Ingress | AWS Load Balancer Controller + Application Load Balancer |
+| Application | Python 3.11, Flask + gunicorn, one page, port 5000 |
 
----
-
-# 🧠 DevOps Workflow
-
-```text
-Developer
-   ↓
-GitHub Repository
-   ↓
-Jenkins CI Pipeline
-   ↓
-Docker Image Build
-   ↓
-Trivy Security Scan
-   ↓
-Push Image to Amazon ECR
-   ↓
-Update Kubernetes Manifests
-   ↓
-Push Changes to GitHub
-   ↓
-ArgoCD Detects Changes
-   ↓
-Deploy to Amazon EKS
-   ↓
-AWS Load Balancer Controller
-   ↓
-AWS Application Load Balancer
-   ↓
-Public Application Access
-```
-
----
-
-# 📂 Project Structure
+## Repository layout
 
 ```text
 CloudDevOpsProject/
-│
-├── Terraform/
-│   ├── modules/
-│   │   ├── network/
-│   │   ├── server/
-│   │   ├── eks/
-│   │   └── ecr/
-│   │
-│   ├── provider.tf
-│   ├── backend.tf
-│   ├── variables.tf
-│   ├── outputs.tf
-│   └── terraform.tfvars
-│
-├── ansible/
-│   ├── playbooks/
-│   ├── roles/
-│   ├── inventories/
-│   └── ansible.cfg
-│
-├── app/
-│   └── Dockerfile
-│
-├── k8s/
-│   └── base/
-│       ├── namespace.yaml
-│       ├── deployment.yaml
-│       ├── service.yaml
-│       └── ingress.yaml
-│
-├── argocd/
-│   └── application.yaml
-│
-├── vars/
-│   ├── buildImage.groovy
-│   ├── scanImage.groovy
-│   ├── pushImage.groovy
-│   ├── updateManifests.groovy
-│   └── pushManifests.groovy
-│
-├── screenshot/
-│   ├── terraform/
-│   ├── aws/
-│   ├── jenkins/
-│   ├── kubernetes/
-│   ├── argocd/
-│   └── application/
-│
-├── Jenkinsfile
-└── README.md
+├── Terraform/                  # VPC, Jenkins EC2, ECR, EKS - four modules
+│   ├── modules/{network,server,eks,ecr}/
+│   ├── backend.tf              # S3 + DynamoDB remote state
+│   ├── main.tf, variables.tf, outputs.tf, terraform.tfvars
+├── ansible/                    # Jenkins host configuration
+│   ├── inventories/aws_ec2.yml # dynamic inventory, tag:Role=jenkins
+│   ├── playbooks/jenkins.yml
+│   └── roles/{common,docker,jenkins,trivy}/
+├── app/                        # Flask app + Dockerfile
+├── k8s/base/                   # namespace, deployment, service, ingress
+├── argocd/application.yaml     # ArgoCD Application -> k8s/base @ dev
+├── vars/                       # Jenkins shared library steps
+├── iam_policy.json             # IAM policy for the AWS Load Balancer Controller
+├── docs/                       # architecture diagram + detailed documentation
+├── screenshot/                 # screenshots from the actual run
+└── Jenkinsfile
 ```
 
----
+## Run it yourself
 
-# ☁️ AWS Infrastructure Provisioning
+Prerequisites: an AWS account and credentials, Terraform, Ansible, `kubectl`, AWS CLI v2, an EC2 key pair, and an S3 bucket plus DynamoDB table for the state backend (the names are in `Terraform/backend.tf`; create them first, or comment the backend block out to keep state local).
 
-Infrastructure provisioning was fully automated using Terraform with reusable modular architecture.
+**Cost warning:** an EKS cluster, a NAT gateway and two `t3.medium` nodes bill by the hour. Run `terraform destroy` when you are done.
 
-## Infrastructure Components
+1. **Infrastructure**
 
-### 🌐 Network Module
+   ```bash
+   cd Terraform
+   # set allowed_ssh_cidr, allowed_web_cidr and key_name in terraform.tfvars
+   terraform init
+   terraform plan
+   terraform apply
+   ```
 
-Responsible for provisioning:
+2. **Jenkins host**
 
-* VPC
-* Public Subnets
-* Private Subnets
-* NAT Gateway
-* Internet Gateway
-* Route Tables
-* Security Groups
+   ```bash
+   cd ansible
+   ansible-galaxy collection install -r requirements.yml
+   ansible-playbook -i inventories/aws_ec2.yml playbooks/jenkins.yml
+   ```
 
----
+   Details and troubleshooting for this step are in [`ansible/README.md`](ansible/README.md).
 
-### 🖥️ Server Module
+3. **Jenkins**
 
-Responsible for provisioning:
+   Finish the setup wizard at `http://<jenkins_public_ip>:8080`, then add three credentials: `AWS_ACCOUNT_ID` (secret text), `AWS_CREDENTIALS` (username/password, the ECR push identity) and `GITHUB_CREDENTIALS` (username/password, a token allowed to push to this repo). The pipeline loads its steps with `@Library('cloud-devops-shared-lib')`, so create a global shared library with that name pointing at this repository (the `vars/` directory is the library). Then create a Pipeline job from `Jenkinsfile` and run it.
 
-* Jenkins EC2 Instance
-* Jenkins Security Group
+4. **Cluster access and ArgoCD**
 
----
+   ```bash
+   aws eks update-kubeconfig --name clouddevopsproject-eks --region eu-north-1
 
-### ☸️ EKS Module
+   kubectl create namespace argocd
+   kubectl apply --server-side -n argocd \
+     -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+   kubectl apply -f argocd/application.yaml
+   kubectl -n argocd port-forward svc/argocd-server 8080:443
+   ```
 
-Responsible for provisioning:
+   ArgoCD picks up `k8s/base` on `dev` and creates the `ivolve` namespace and the workload.
 
-* Amazon EKS Cluster
-* Managed Node Groups
-* Worker Nodes
-* Kubernetes Networking
+5. **Ingress**
 
----
+   Install the AWS Load Balancer Controller in the cluster and attach the policy in [`iam_policy.json`](iam_policy.json) to its service account. The controller then provisions the ALB from `k8s/base/ingress.yaml`.
 
-### 📦 ECR Module
+6. **Check it**
 
-Responsible for provisioning:
+   ```bash
+   kubectl get pods -n ivolve -o wide
+   kubectl get ingress -n ivolve
+   curl http://<alb_dns_name>/
+   ```
 
-* Amazon Elastic Container Registry (ECR)
+## Evidence from the run
 
----
+Terraform - plan, apply and outputs:
 
-# 🗄️ Terraform Remote Backend
+![Terraform plan](screenshot/terraform/terraform-plan.png)
+![Terraform apply](screenshot/terraform/terraform-apply-01.png)
+![Terraform apply, continued](screenshot/terraform/terraform-apply-02.png)
 
-Terraform state management was configured using:
+Remote state backend - S3 bucket and DynamoDB lock table:
 
-* Amazon S3 for remote state storage
-* DynamoDB for state locking
+![S3 backend](screenshot/aws/aws-s3-backend.png)
+![DynamoDB state locking](screenshot/aws/aws-dynamodb-locks.png)
 
-This implementation improves:
+EKS cluster and node group:
 
-* Team collaboration
-* Infrastructure consistency
-* State protection
-* Concurrent deployment safety
+![EKS cluster](screenshot/aws/aws-eks-cluster.png)
+![EKS node group active](screenshot/aws/aws-eks-nodegroup-active.png)
 
----
+Jenkins installed and configured by Ansible:
 
-## Terraform Plan
+![Jenkins installation](screenshot/jenkins/jenkins-installation.png)
+![Jenkins admin user](screenshot/jenkins/jenkins-admin-user.png)
+![Jenkins URL configuration](screenshot/jenkins/jenkins-url-config.png)
 
-![Terraform Plan](screenshot/terraform/terraform-plan.png)
+Pipeline success and a failing run:
 
----
+![Pipeline success](screenshot/jenkins/jenkins-pipeline-success.png)
+![Pipeline failure](screenshot/jenkins/jenkins-pipeline-failed.png)
 
-## Terraform Apply
-
-![Terraform Apply](screenshot/terraform/terraform-apply-01.png)
-
-![Terraform Apply 02](screenshot/terraform/terraform-apply-02.png)
-
----
-
-## Amazon S3 Backend
-
-![Amazon S3 Backend](screenshot/aws/aws-s3-backend.png)
-
----
-
-## DynamoDB State Locking
-
-![DynamoDB](screenshot/aws/aws-dynamodb-locks.png)
-
----
-
-## Amazon EKS Cluster
-
-![Amazon EKS Cluster](screenshot/aws/aws-eks-cluster.png)
-
----
-
-## EKS Node Group
-
-![EKS Node Group Active](screenshot/aws/aws-eks-nodegroup-active.png)
-
----
-
-# 🐳 Docker Containerization
-
-The application was containerized using Docker.
-
-## Docker Responsibilities
-
-* Application packaging
-* Environment consistency
-* Dependency isolation
-* Reproducible deployments
-
----
-
-## Build Docker Image
-
-```bash
-docker build -t clouddevopsproject .
-```
-
----
-
-## Run Docker Container
-
-```bash
-docker run -p 5000:5000 clouddevopsproject
-```
-
----
-
-# 🔧 Jenkins Configuration with Ansible
-
-Ansible was used to automate Jenkins EC2 configuration and software installation.
-
-## Installed Components
-
-* Jenkins
-* Docker
-* AWS CLI
-* kubectl
-* Trivy
-* Git
-* Java
-
----
-
-## Execute Playbook
-
-```bash
-cd ansible
-
-ANSIBLE_CONFIG=$PWD/ansible.cfg \
-ansible-playbook playbooks/jenkins.yml
-```
-
----
-
-## Jenkins Installation
-
-![Jenkins Installation](screenshot/jenkins/jenkins-installation.png)
-
----
-
-## Jenkins Admin User
-
-![Jenkins Admin User](screenshot/jenkins/jenkins-admin-user.png)
-
----
-
-## Jenkins URL Configuration
-
-![Jenkins URL](screenshot/jenkins/jenkins-url-config.png)
-
----
-
-# 🔄 Jenkins CI/CD Pipeline
-
-The Jenkins pipeline automates the complete software delivery lifecycle.
-
-## Pipeline Stages
-
-1. Clone Source Code
-2. Build Docker Image
-3. Scan Image using Trivy
-4. Push Image to Amazon ECR
-5. Update Kubernetes Manifest
-6. Push Manifest Changes to GitHub
-7. Trigger GitOps Deployment
-
----
-
-## Jenkins Pipeline Success
-
-![Pipeline Success](screenshot/jenkins/jenkins-pipeline-success.png)
-
----
-
-## Jenkins Pipeline Failure Example
-
-![Pipeline Failure](screenshot/jenkins/jenkins-pipeline-failed.png)
-
----
-
-# ☸️ Kubernetes Deployment on Amazon EKS
-
-The application was deployed into Amazon EKS using Kubernetes manifests.
-
-## Kubernetes Resources
-
-* Namespace
-* Deployment
-* Service
-* Ingress
-
----
-
-## Deploy Resources
-
-```bash
-kubectl apply -f k8s/base/
-```
-
----
-
-## Kubernetes Verification
-
-### kubectl get nodes
+Cluster state after the sync:
 
 ![kubectl get nodes](screenshot/kubernetes/kubectl-get-nodes.png)
-
----
-
-### kubectl get all
-
 ![kubectl get all](screenshot/kubernetes/kubectl-get-all.png)
-
----
-
-### kubectl get pods
-
 ![kubectl get pods](screenshot/kubernetes/kubectl-get-pods.png)
-
----
-
-### kubectl get ingress
-
 ![kubectl get ingress](screenshot/kubernetes/kubectl-get-ingress.png)
 
----
+ArgoCD, reached through `kubectl port-forward`, showing the application Healthy and Synced:
 
-# 🔁 GitOps Deployment with ArgoCD
+![ArgoCD login](screenshot/argocd/argocd-login.png)
+![ArgoCD dashboard](screenshot/argocd/argocd-dashboard.png)
 
-ArgoCD continuously monitors GitHub repository changes and automatically synchronizes Kubernetes manifests with the EKS cluster.
+The application served through the ALB:
 
-## GitOps Benefits
+![Application homepage](screenshot/application/application-homepage.png)
+![Application live](screenshot/application/application-live-01.png)
+![Application live, second view](screenshot/application/application-live-02.png)
+![Curl validation](screenshot/application/curl-validation.png)
 
-* Continuous Deployment
-* Drift Detection
-* Infrastructure Consistency
-* Automated Synchronization
-* Rollback Capabilities
+## What this does not have
 
----
+Listed plainly, because they are the gaps a reviewer would find anyway:
 
-## Install ArgoCD
+* **Trivy reports, it does not gate.** The scan stage runs with `--exit-code 0`, so HIGH and CRITICAL findings are printed but do not fail the build.
+* **No HTTPS.** The Ingress serves HTTP only; there is no ACM certificate and no Route53 record.
+* **One environment.** One namespace (`ivolve`), one branch (`dev`), no staging/production split.
+* **The ALB controller is installed by hand.** Its IAM policy is in this repository, but the controller install is not managed by Terraform.
+* **Terraform runs from a laptop.** There is no CI pipeline for infrastructure changes and no remote plan/apply.
+* **Secrets live in Jenkins credentials.** No Vault, no Sealed Secrets, no external secrets operator.
+* **No monitoring and no tests.** Prometheus, Grafana and centralized logging are not wired up, and the app has no test suite - it is a one-page demo workload, not a product.
+* **One Jenkins node, no agent pool.** The controller also runs the jobs.
 
-```bash
-kubectl create namespace argocd
+## Documentation
 
-kubectl apply --server-side -n argocd \
--f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-```
+* [`docs/project-documentation.md`](docs/project-documentation.md) - the full build, step by step, with the screenshots inline
+* [`docs/troubleshooting.md`](docs/troubleshooting.md) - the failures hit during the build and how each was fixed
+* [`ansible/README.md`](ansible/README.md) - the Ansible part on its own
+* [`app/README.md`](app/README.md) - the demo application
 
----
+## Author
 
-## ArgoCD Login
+**Hossam Saber** - Cloud DevOps Engineer
 
-![ArgoCD Login](screenshot/argocd/argocd-login.png)
-
----
-
-## ArgoCD Dashboard
-
-![ArgoCD Dashboard](screenshot/argocd/argocd-dashboard.png)
-
----
-
-# 🌍 Public Application Access
-
-The application was exposed publicly using:
-
-* AWS Load Balancer Controller
-* Kubernetes Ingress
-* AWS Application Load Balancer (ALB)
-
----
-
-## Application Homepage
-
-![Application Homepage](screenshot/application/application-homepage.png)
-
----
-
-## Live Application
-
-![Live Application](screenshot/application/application-live-01.png)
-
-![Live Application 02](screenshot/application/application-live-02.png)
-
----
-
-## Curl Validation
-
-![Curl Validation](screenshot/application/curl-validation.png)
-
----
-
-# 🔐 Security Implementation
-
-Security scanning was implemented using Trivy during CI pipeline execution.
-
-## Security Features
-
-* Vulnerability Scanning
-* Secure Container Delivery
-* GitOps Deployment Validation
-* Terraform State Locking
-* IAM-Based Access Control
-
----
-
-# 🛠️ Troubleshooting Highlights
-
-## Common Issues Solved
-
-* Kubernetes CrashLoopBackOff
-* Jenkins Git Push Errors
-* ECR Authentication Issues
-* ArgoCD Sync Problems
-* AWS Load Balancer Controller Failures
-* Terraform State Locking Issues
-* Kubernetes Namespace Errors
-
-Detailed troubleshooting documentation available inside:
-
-```text
-docs/troubleshooting.md
-```
-
----
-
-# 📈 Future Improvements
-
-* Prometheus Monitoring
-* Grafana Dashboards
-* HTTPS with ACM
-* Route53 Integration
-* Horizontal Pod Autoscaler
-* Blue-Green Deployment
-* Centralized Logging
-* Kubernetes Secrets Management
-* Multi-Environment Deployments
-
----
-
-# ✅ Final Result
-
-Successfully implemented:
-
-* Enterprise-Style AWS Infrastructure
-* Automated CI/CD Pipeline
-* Kubernetes Orchestration
-* GitOps Continuous Deployment
-* Public Application Exposure
-* Secure Container Delivery
-* Infrastructure Automation
-* Cloud-Native Deployment Workflow
-
----
-
-# 👨‍💻 Author
-
-## Hossam Saber
-
-### Cloud DevOps Engineer
-
-### Visualization & Render Systems Engineer
-
-### Technologies
-
-* AWS
-* Terraform
-* Kubernetes
-* Jenkins
-* Docker
-* Ansible
-* ArgoCD
-* Linux
-
-GitHub:
-
-```text
-https://github.com/Hossamsaber1
-```
+[github.com/Hossamsaber1](https://github.com/Hossamsaber1)
