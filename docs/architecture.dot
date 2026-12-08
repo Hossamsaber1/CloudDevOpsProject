@@ -40,12 +40,12 @@ digraph CloudDevOpsProject {
       albctl [label=<<b>AWS Load Balancer Controller</b><br/><font point-size="15">reconciles the Ingress<br/>IAM policy in repo</font>>, fillcolor="#e7f0ff", color="#326ce5"];
     }
 
-    alb [label=<<b>Application Load Balancer</b><br/><font point-size="15">internet-facing · target-type: ip · public subnets</font>>, fillcolor="#ffe8cc"];
+    alb [label=<<b>Application Load Balancer</b><br/><font point-size="15">internet-facing<br/>target-type: ip · public subnets</font>>, fillcolor="#ffe8cc"];
 
   }
 
   subgraph cluster_tf {
-    label=<<b>Terraform</b><br/><font point-size="15">run locally, not in CI</font>>; labeljust=l; fontsize=19;
+    label=<<b>Terraform</b><br/><font point-size="15">run from a laptop, not in CI<br/>creates the AWS side above</font>>; labeljust=l; fontsize=19;
     style="rounded,filled"; color="#844fba"; fillcolor="#fbf7ff"; margin=10;
     tf [label=<<b>modules</b><br/><font point-size="15">network · server<br/>eks · ecr</font>>, fillcolor="#ffffff", color="#844fba"];
     s3 [label=<<b>S3</b><br/><font point-size="15">remote state</font>>, fillcolor="#ffffff", color="#844fba"];
@@ -64,5 +64,5 @@ digraph CloudDevOpsProject {
   albctl  -> alb     [label=" provisions", color="#8250df"];
   alb     -> users   [label=" 7. public URL", color="#0b7285", penwidth=1.6];
   ecr     -> deploy  [label=" image pull", style=dashed, color="#8c959f"];
-  tf      -> jenkins [label=" provisions", style=dotted, color="#844fba", constraint=false];
+  jenkins -> tf      [style=invis];
 }
