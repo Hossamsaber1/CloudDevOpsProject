@@ -6,9 +6,9 @@ The point of the project is the whole path working, not each tool on its own: on
 
 > **Nothing is deployed right now.** The environment was only kept up while the project was built and tested, because an EKS cluster, a NAT gateway and two worker nodes cost money to leave running. There is no live URL; the evidence is the screenshots from the run.
 
-![Architecture](docs/architecture.png)
+![Architecture](docs/architecture-diagram.png)
 
-The diagram is generated from `docs/architecture.dot` (`dot -Tpng docs/architecture.dot -o docs/architecture.png`).
+The diagram is generated from `docs/architecture.dot` (`dot -Tpng docs/architecture.dot -o docs/architecture-diagram.png`).
 
 ---
 

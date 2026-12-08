@@ -46,7 +46,7 @@ The project includes:
 
 # Architecture Diagram
 
-![Project Architecture](../docs/architecture.png)
+![Project Architecture](../docs/architecture-diagram.png)
 
 ```text
 Developer
